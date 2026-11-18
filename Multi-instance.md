@@ -69,16 +69,25 @@ From the blueprint [`bpmn-multi-instance-task`](https://github.com/vanillabp-blu
 file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-multi-instance-task-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
 
 A task based on a cardinality has no element to pass. So it asks for the index and fetches what it
-needs itself. No blueprint shows this yet, so here is an example written for this page:
+needs itself:
 
 ```java
 @WorkflowTask
-public void requestPartnerOffer(LoanApproval loanApproval,
-    @MultiInstanceIndex(REQUEST_PARTNER_OFFER) int index) {
-  final var partnerId = loanApproval.getPartnerIds().get(index);
-  ...
+public void sendContractCopy(
+    final Aggregate loanRequest,
+    @MultiInstanceIndex(SEND_CONTRACT_COPY) final int index) {
+
+  loanApproval.sendContractCopy(loanRequest, index);
+
 }
 ```
+
+From the blueprint [`bpmn-multi-instance-task`](https://github.com/vanillabp-blueprints/bpmn-multi-instance-task-springboot),
+file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-multi-instance-task-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
+The business code reads the recipient of the copy from the aggregate by the index. The number of
+iterations comes from a getter of the aggregate annotated `@SyncWithBPMS`, `getContractCopies()`.
+Camunda 7 reads it as `loopCardinality`. Camunda 8 has no `loopCardinality`, so its model builds a
+list of that length with FEEL, `inputCollection="=for copy in 1..contractCopies return copy"`.
 
 ## Embedded subprocesses
 
