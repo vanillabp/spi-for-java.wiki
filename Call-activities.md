@@ -36,6 +36,28 @@ public class WorkflowTaskHandler {
 
   }
 
+  ...
+}
+```
+
+From the blueprint [`bpmn-call-activity-decomposition`](https://github.com/vanillabp-blueprints/bpmn-call-activity-decomposition-springboot),
+file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-call-activity-decomposition-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
+`retrieveCreditRating` is a task of `loan_approval`. The tasks of the called process
+`risk_assessment` are in a class of their own, see below.
+
+The handlers of the called process may be in a class of their own. That class declares the same
+`bpmnProcess` and the same secondary process. VanillaBP wires the tasks of a process to the classes
+which declare it, so a class without the secondary process would leave its tasks without a method,
+and the start says so:
+
+```java
+@Component("riskAssessmentTaskHandler")
+@WorkflowService(
+    workflowAggregateClass = Aggregate.class,
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval"),
+    secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "risk_assessment"))
+public class WorkflowTaskHandler {
+  ...
   @WorkflowTask
   public void checkCollateral(
       final Aggregate loanRequest) {
@@ -48,22 +70,8 @@ public class WorkflowTaskHandler {
 ```
 
 From the blueprint [`bpmn-call-activity-decomposition`](https://github.com/vanillabp-blueprints/bpmn-call-activity-decomposition-springboot),
-file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-call-activity-decomposition-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
-`retrieveCreditRating` is a task of `loan_approval`, `checkCollateral` a task of the called
-process `risk_assessment`.
-
-The handlers of the called process may be in a class of their own, if that class declares the same
-`bpmnProcess`. No blueprint shows this, so here is an example written for this page:
-
-```java
-@Component
-@WorkflowService(
-        workflowAggregateClass = LoanApproval.class,
-        bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval"))
-public class RiskAssessmentService {
-  ...
-}
-```
+file [`riskassessment/WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-call-activity-decomposition-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/riskassessment/WorkflowTaskHandler.java).
+The bean is named because the class of the calling process has the same simple name.
 
 What does **not** work: two classes of one workflow aggregate which declare different processes as
 their `bpmnProcess`. `startWorkflow` starts one process, and which one must not depend on the order
