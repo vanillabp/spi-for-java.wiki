@@ -171,21 +171,40 @@ workflow starts, when a `@WorkflowTask` method finishes, when a task is complete
 when a message is correlated. Sometimes a change has to arrive between those moments. A
 conditional event may wait for it, or a gateway may be evaluated before your next task runs.
 
-No blueprint shows this yet, so here is an example written for this page:
+In the blueprint [`bpmn-timer`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot) the customer may withdraw while the workflow waits
+for a timer. A gateway behind the timer reads `withdrawn`. The business code sets it and tells
+`Workflow`:
 
 ```java
-loanApproval.setCollateralConfirmed(true);
-processService.aggregateChanged(loanApproval);
+loanApproval.setWithdrawn(true);
+
+workflow.loanWithdrawn(loanApproval);
 ```
+
+From file [`Service.java`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/Service.java). `Workflow` tells the BPMS:
+
+```java
+public void loanWithdrawn(
+    final Aggregate loanApproval) {
+
+  bpms.aggregateChanged(loanApproval);
+
+}
+```
+
+From the same blueprint, file [`Workflow.java`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/Workflow.java).
+While the timer waits, VanillaBP does not talk to the BPMS for this workflow. Without the call
+the gateway reads the value of the last push, `false`, and the workflow asks the partner
+although the customer withdrew. The test of the blueprint proves the call on every BPMS.
 
 This call does not decide WHAT is pushed. That stays the part of the aggregate shared with the
 BPMS, see above. The call only says "look again", and the aggregate stays the single source of
 truth.
 
-The second overload chooses the scope:
+The second overload chooses the scope. No blueprint uses it yet:
 
 ```java
-processService.aggregateChanged(loanApproval, taskId);
+bpms.aggregateChanged(loanApproval, taskId);
 ```
 
 With a task id, the values go into the scope that task RUNS in: the process, an embedded

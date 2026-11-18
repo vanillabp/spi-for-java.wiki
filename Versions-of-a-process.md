@@ -11,14 +11,6 @@ public class WorkflowTaskHandler {
   @Autowired
   private Service loanApproval;
 
-  @WorkflowTask(taskDefinition = "assessRisk", version = "1")
-  public void assessRiskManually(
-      final Aggregate loanRequest) {
-
-    loanApproval.assessRiskManually(loanRequest);
-
-  }
-
   @WorkflowTask(taskDefinition = "assessRisk", version = ">1")
   public void assessRiskAutomatically(
       final Aggregate loanRequest) {
@@ -32,7 +24,10 @@ public class WorkflowTaskHandler {
 
 From the blueprint [`bpmn-versioning`](https://github.com/vanillabp-blueprints/bpmn-versioning-springboot),
 file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-versioning-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
-The blueprint deploys a second version of the model while workflows of the first one still run.
+The method serves every version after the first one. The method for version 1 serves the same
+task definition. It is in a class of its own, see [A range for a whole class](#a-range-for-a-whole-class)
+below. The blueprint deploys a second version of the model while workflows of the first one
+still run.
 
 The version is the version of the deployed process **definition**, as the BPMS counts it. Camunda 7
 and Camunda 8 count integers upwards per BPMN process id. It is not a version your application
@@ -64,25 +59,34 @@ without a version.
 
 Sometimes a change is so big that a whole class of handlers belongs to the old model. Then declare
 the range on the process, not on every method. `@BpmnProcess(version = ...)` is the fallback of all
-three method annotations. No blueprint shows this yet, so here is an example written for this page:
+three method annotations:
 
 ```java
 @Component
 @WorkflowService(
-        workflowAggregateClass = LoanApproval.class,
-        bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval", version = "<10"))
-public class LoanApprovalUpToTen {
+    workflowAggregateClass = Aggregate.class,
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval", version = "1"))
+public class WorkflowTaskHandlerOfVersion1 {
 
-  @WorkflowTask                      // serves versions below 10
-  public void retrieveCreditRating(
-          final LoanApproval loanApproval) { ... }
+  @Autowired
+  private Service loanApproval;
 
-  @WorkflowTask(version = "5-7")     // its own range, which the class does not narrow
-  public void assessRisk(
-          final LoanApproval loanApproval) { ... }
+  @WorkflowTask(taskDefinition = "assessRisk")
+  public void assessRiskManually(
+      final Aggregate loanRequest) {
+
+    loanApproval.assessRiskManually(loanRequest);
+
+  }
 
 }
 ```
+
+From the blueprint [`bpmn-versioning`](https://github.com/vanillabp-blueprints/bpmn-versioning-springboot),
+file [`WorkflowTaskHandlerOfVersion1.java`](https://github.com/vanillabp-blueprints/bpmn-versioning-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandlerOfVersion1.java).
+The method names no version, so it serves version 1, the range of its class. The method for
+the later versions stays in `WorkflowTaskHandler` and names its range itself. When no workflow
+runs on version 1 any more, the class is deleted as a whole.
 
 A method which names its own range keeps it exactly as written, even if it reaches outside the
 range of its class. The two are not intersected. A range you cannot read off the annotation in

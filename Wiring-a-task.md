@@ -43,11 +43,11 @@ If the BPMN is given and its name does not match the name of the method, map it 
 attribute `taskDefinition`:
 
 ```java
-@WorkflowTask(taskDefinition = "assessRisk", version = "1")
-public void assessRiskManually(
+@WorkflowTask(taskDefinition = "assessRisk", version = ">1")
+public void assessRiskAutomatically(
     final Aggregate loanRequest) {
 
-  loanApproval.assessRiskManually(loanRequest);
+  loanApproval.assessRiskAutomatically(loanRequest);
 
 }
 ```

@@ -29,11 +29,20 @@ Every operation which reaches a BPMS needs a transaction of the caller.
 
 ## The workflow module a service belongs to
 
-No blueprint shows this yet, so here is an example written for this page:
-
 ```java
-String workflowModuleId = processService.getWorkflowModuleId();
+final var wired = context
+    .getBeansOfType(ProcessService.class)
+    .values()
+    .stream()
+    .map(ProcessService::getWorkflowModuleId)
+    .collect(Collectors.toCollection(LinkedHashSet::new));
 ```
+
+From the smoke test every blueprint ships, for example
+[`ApplicationSmokeTest.java`](https://github.com/vanillabp-blueprints/module-single-springboot/blob/main/application/src/test/java/blueprint/application/ApplicationSmokeTest.java)
+of the blueprint [`module-single`](https://github.com/vanillabp-blueprints/module-single-springboot).
+It asks every `ProcessService` of the application for its workflow module, and checks that each
+module on the classpath has one.
 
 A `ProcessService` knows which
 [workflow module](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-modules)
