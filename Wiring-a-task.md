@@ -56,24 +56,26 @@ From the blueprint [`bpmn-versioning`](https://github.com/vanillabp-blueprints/b
 file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-versioning-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
 The attribute `version` is explained in [Versions of a process](Versions-of-a-process).
 
-Or wire the task by its BPMN id. One method may also serve several BPMN elements, because the
-annotation is repeatable. The compiler collects the annotations in the container `@WorkflowTasks`.
-No blueprint shows these two, so here are examples written for this page:
+Or wire the task by its BPMN id. An id is unique within the process, so it picks exactly one
+element, even where a model uses one task definition for several elements. One method may also
+serve several BPMN elements, because the annotation is repeatable. The compiler collects the
+annotations in the container `@WorkflowTasks`. Both ways may be mixed on one method:
 
 ```java
-@WorkflowTask(id = "ServiceTask_RetrieveCreditRating")
-public void retrieveCreditRating(LoanApproval loanApproval) {
-  ...
+@WorkflowTask(taskDefinition = "sendApprovalLetter")
+@WorkflowTask(id = "ServiceTask_SendRejectionLetter")
+public void informCustomer(
+    final Aggregate loanRequest) {
+
+  loanApproval.informCustomer(loanRequest);
+
 }
 ```
 
-```java
-@WorkflowTask(taskDefinition = "retrieveCreditRating")
-@WorkflowTask(taskDefinition = "refreshCreditRating")
-public void retrieveCreditRating(LoanApproval loanApproval) {
-  ...
-}
-```
+From the blueprint [`bpmn-service-task`](https://github.com/vanillabp-blueprints/bpmn-service-task-springboot),
+file [`WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-service-task-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/WorkflowTaskHandler.java).
+The model of the blueprint sends a letter after each outcome. Its two letter tasks carry the task
+definitions `sendApprovalLetter` and `sendRejectionLetter`, and one method serves both.
 
 ## The workflow aggregate as argument
 
