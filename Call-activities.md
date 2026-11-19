@@ -91,17 +91,56 @@ workflow aggregate of its own.
 For this, the target process is not modelled as a call activity but as a collapsed pool. The BPMN
 uses a service task instead of a call activity.
 
-![Reuse as a participant](https://raw.githubusercontent.com/vanillabp/spi-for-java/main/readme/call-activity.png)
+![Reuse as a participant](https://raw.githubusercontent.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot/main/docs/loan_approval.png)
 
-*Screenshot of [Camunda Modeler](https://camunda.com/en/download/modeler/)*
+*The loan approval of the blueprint [`bpmn-call-activity-reuse`](https://github.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot),
+rendered from its BPMN file*
 
-The pool is an ordinary process with its own workflow service. No blueprint shows this yet, so
-here is an example written for this page:
+The pool is an ordinary process with its own workflow service:
 
 ```java
-@Component
-@WorkflowService(workflowAggregateClass = Payment.class)
-public class ChargeAccount {
+@Component("creditCheckTaskHandler")
+@WorkflowService(
+    workflowAggregateClass = Aggregate.class,
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "credit_check"))
+public class WorkflowTaskHandler {
   ...
 }
 ```
+
+From the blueprint [`bpmn-call-activity-reuse`](https://github.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot),
+file [`creditcheck/WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/creditcheck/WorkflowTaskHandler.java).
+`Aggregate` is the workflow aggregate of the credit check, not the one of a caller. A loan
+approval and an overdraft request both use this process.
+
+The handler of the service task in the calling process starts the other process with
+`startWorkflow` of its `ProcessService`. That runs in the transaction of the task, so both are
+committed together. The calling process then waits at a message catch event. The last task of
+the called process reports the result. In the blueprint it publishes an event, and each caller
+listens for it, writes the result onto its own aggregate and correlates the message:
+
+```java
+@EventListener
+public void onCreditChecked(
+    final CreditChecked creditCheck) {
+
+  if (!Service.CREDIT_CHECK_REQUESTER.equals(creditCheck.requestedBy())) {
+    return;
+  }
+
+  loanApproval.creditChecked(creditCheck.caseId(), creditCheck.score());
+
+}
+```
+
+From the blueprint [`bpmn-call-activity-reuse`](https://github.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot),
+file [`CreditCheckedListener.java`](https://github.com/vanillabp-blueprints/bpmn-call-activity-reuse-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/CreditCheckedListener.java).
+The called process does not call its callers back. Then it would have to know each of them.
+It keeps who asked and for which case as plain values, and hands them back with the result.
+
+The result has to come after the caller waits at its message event. The credit check of the
+blueprint waits for an answer of its own first, so that is always the case. A called process
+without a wait state may report within the transaction which started it, while nothing waits
+yet. Then give the message a time to live, see
+[Message correlation](https://github.com/vanillabp/adapter-platform-integration/wiki/Message-correlation#a-message-which-comes-before-the-workflow-waits-for-it)
+in the VanillaBP wiki.
