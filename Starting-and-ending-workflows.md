@@ -101,7 +101,7 @@ public class WorkflowTaskHandler {
 ```
 
 From the blueprint [`bpmn-bpms-initiated-start`](https://github.com/vanillabp-blueprints/bpmn-bpms-initiated-start-springboot),
-file [`nightlyreview/WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-bpms-initiated-start-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/nightlyreview/WorkflowTaskHandler.java).
+file [`nightlyreview/WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-bpms-initiated-start-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/nightlyreview/WorkflowTaskHandler.java).
 The process has a timer start event and a signal start event, and the method serves both.
 
 The aggregate you return names the workflow. The id of a workflow is the id of its workflow
@@ -115,15 +115,35 @@ was one, and the BPMN id of the start event. It carries no time. If the time mat
 the model as an expression, read it as a `@TaskParam` and store it on your aggregate. The blueprint
 does this in its task `reviewPendingApprovals`.
 
-If one process has several start events and the aggregate differs per event, name the event. No
-blueprint shows this yet, so here is an example written for this page:
+If one process has several start events and the aggregate differs per event, name the event in
+`id`. Each start event then gets a method of its own, and VanillaBP calls only the method of the
+event which fired:
 
 ```java
-@WorkflowStartedByBpms(id = "StartEvent_ScheduledReview")
-public NightlyReview buildScheduledReview(@TaskParam("region") String region) {
-     return new NightlyReview(UUID.randomUUID().toString(), region);
+@WorkflowStartedByBpms(id = SCHEDULED_REVIEW)
+public Aggregate reviewIsDue() {
+
+  return portfolioReview.scheduled();
+
+}
+
+@WorkflowStartedByBpms(id = REVIEW_REQUESTED)
+public Aggregate reviewWasRequested(
+    final BpmsStartTrigger trigger) {
+
+  return portfolioReview.requested(trigger.signalName());
+
 }
 ```
+
+From the blueprint [`bpmn-timer-start-event`](https://github.com/vanillabp-blueprints/bpmn-timer-start-event-springboot),
+file [`portfolioreview/WorkflowTaskHandler.java`](https://github.com/vanillabp-blueprints/bpmn-timer-start-event-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/portfolioreview/WorkflowTaskHandler.java).
+`SCHEDULED_REVIEW` and `REVIEW_REQUESTED` are constants of that class which hold the BPMN ids of
+a timer start event and a signal start event. The method for the timer takes no parameter,
+because `id` already says which event fired. Every start event which the BPMS fires on its own
+needs a method, and an `id` which names no start event of the process stops the boot as well.
+Do not add a method without `id` next to such methods. It serves every start event, so two
+methods would serve one event.
 
 A process which is never started past VanillaBP needs no such method. If one is started that way
 anyway, VanillaBP refuses the start with a message which shows the method to write. The BPMS turns
