@@ -64,19 +64,34 @@ A getter is worth it: the model asks a question (`ratedAcceptable`) instead of c
 itself. The data behind the answer can still change. So `ratingBand` can become an enum or three
 columns later, and neither the BPMN nor a running workflow notices.
 
-A getter may also calculate the value of a timer. No blueprint shows this yet, so here is an
-example written for this page:
+A getter may also calculate the value of a timer:
 
 ```java
-public String getCoolOffPeriod() {
-    var holidays = HolidayManager.getInstance(HolidayCalendar.AUSTRIA);
-    var nextBusinessDay = Instant.now();
-    while (holidays.isHoliday(nextBusinessDay)) {
-        nextBusinessDay = nextBusinessDay.plus(1, ChronoUnit.DAYS);
-    }
-    return Duration.between(Instant.now(), nextBusinessDay).toString();
-}
+  public static final int LARGE_LOAN = 10000;
+
+  public static final String COOL_OFF_PERIOD = "PT10S";
+
+  public static final String COOL_OFF_PERIOD_OF_A_LARGE_LOAN = "PT20S";
+  ...
+  @SyncWithBPMS
+  public String getCoolOffPeriod() {
+
+    return amount >= LARGE_LOAN ? COOL_OFF_PERIOD_OF_A_LARGE_LOAN : COOL_OFF_PERIOD;
+
+  }
 ```
+
+From the blueprint [`bpmn-timer`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot),
+file [`model/Aggregate.java`](https://github.com/vanillabp-blueprints/bpmn-timer-springboot/blob/main/loan-approval/src/main/java/blueprint/workflowmodule/loanapproval/model/Aggregate.java).
+Its cool-off timer reads `${coolOffPeriod}` on Camunda 7 and `=coolOffPeriod` on Camunda 8. A
+large loan gives the customer twice as long to withdraw. The rule is Java, so it can change,
+for example to count business days, and the BPMN stays the same.
+
+The BPMS does not call the getter when the workflow reaches the timer. It reads the value
+VanillaBP wrote at the last sync point, in this blueprint at the end of the task right before
+the timer. A value worked out from the amount is still right then. A getter which counts from
+`Instant.now()` is as old as that sync point, so let it count from a point in time the
+aggregate stores.
 
 There is no magic behind this. VanillaBP writes the values of your workflow aggregate, getters
 included, as process variables whenever it talks to the BPMS for the workflow. The BPMS evaluates
